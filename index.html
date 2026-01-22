@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEON TETRIS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a0a2e 50%, #16213e 100%);
+            font-family: 'Orbitron', monospace;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+        }
+        
+        #leftPanel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 200px;
+        }
+        
+        #gameCanvas {
+            border: 3px solid #00ffff;
+            background: linear-gradient(180deg, #000511 0%, #001122 100%);
+            box-shadow: 0 0 30px #00ffff, inset 0 0 20px rgba(0,255,255,0.1);
+            border-radius: 8px;
+            transition: transform 0.1s ease;
+        }
+        
+        .shake {
+            animation: shake 0.2s ease-in-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, -2px); }
+            50% { transform: translate(2px, -2px); }
+            75% { transform: translate(-2px, 2px); }
+        }
+        
+        h1 {
+            color: #00ffff;
+            font-size: 2.5em;
+            font-weight: 900;
+            text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff;
+            margin: 0 0 20px 0;
+            letter-spacing: 3px;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { text-shadow: 0 0 20px #00ffff, 0 0 40px #00ffff; }
+            to { text-shadow: 0 0 30px #00ffff, 0 0 60px #00ffff, 0 0 80px #00ffff; }
+        }
+        
+        .info-panel {
+            background: linear-gradient(135deg, rgba(0,255,255,0.1) 0%, rgba(255,0,255,0.1) 100%);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 0 15px rgba(0,255,255,0.3);
+        }
+        
+        .info-title {
+            color: #00ffff;
+            font-size: 1.2em;
+            font-weight: 700;
+            margin-bottom: 10px;
+            text-shadow: 0 0 10px #00ffff;
+        }
+        
+        .info-value {
+            color: #ffffff;
+            font-size: 1.5em;
+            font-weight: 700;
+            text-shadow: 0 0 5px #ffffff;
+            transition: all 0.3s ease;
+        }
+        
+        .score-boost {
+            animation: scoreBoost 0.5s ease-out;
+        }
+        
+        @keyframes scoreBoost {
+            0% { transform: scale(1); color: #ffffff; }
+            50% { transform: scale(1.3); color: #ffff00; text-shadow: 0 0 20px #ffff00; }
+            100% { transform: scale(1); color: #ffffff; }
+        }
+        
+        #nextPiece {
+            width: 120px;
+            height: 120px;
+            border: 2px solid #ff00ff;
+            background: linear-gradient(135deg, rgba(255,0,255,0.1) 0%, rgba(0,255,255,0.1) 100%);
+            border-radius: 8px;
+            box-shadow: 0 0 15px rgba(255,0,255,0.3);
+        }
+        
+        #gameOver {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(255,0,0,0.9) 0%, rgba(139,0,0,0.9) 100%);
+            border: 3px solid #ff0000;
+            border-radius: 15px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(255,0,0,0.8);
+            z-index: 1000;
+            display: none;
+        }
+        
+        #gameOver h2 {
+            color: #ffffff;
+            font-size: 3em;
+            font-weight: 900;
+            margin: 0 0 20px 0;
+            text-shadow: 0 0 20px #ff0000;
+            animation: gameOverPulse 1s ease-in-out infinite;
+        }
+        
+        @keyframes gameOverPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        
+        .final-stats {
+            color: #ffffff;
+            font-size: 1.2em;
+            margin: 10px 0;
+            text-shadow: 0 0 10px #ffffff;
+        }
+        
+        .restart-hint {
+            color: #ffff00;
+            font-size: 1.1em;
+            font-weight: 700;
+            margin-top: 20px;
+            text-shadow: 0 0 15px #ffff00;
+            animation: blink 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        .combo-display {
+            position: fixed;
+            top: 20%;
+            right: 10%;
+            color: #ffff00;
+            font-size: 2em;
+            font-weight: 900;
+            text-shadow: 0 0 20px #ffff00;
+            opacity: 0;
+            transform: scale(0.5);
+            pointer-events: none;
+            z-index: 999;
+        }
+        
+        .combo-show {
+            animation: comboShow 1s ease-out;
+        }
+        
+        @keyframes comboShow {
+            0% { opacity: 0; transform: scale(0.5) translateY(50px); }
+            50% { opacity: 1; transform: scale(1.2) translateY(0); }
+            100% { opacity: 0; transform: scale(1) translateY(-50px); }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="leftPanel">
+            <h1>NEON<br>TETRIS</h1>
+            
+            <div class="info-panel">
+                <div class="info-title">SCORE</div>
+                <div class="info-value" id="score">0</div>
+            </div>
+            
+            <div class="info-panel">
+                <div class="info-title">LEVEL</div>
+                <div class="info-value" id="level">1</div>
+            </div>
+            
+            <div class="info-panel">
+                <div class="info-title">LINES</div>
+                <div class="info-value" id="lines">0</div>
+            </div>
+            
+            <div class="info-panel">
+                <div class="info-title">COMBO</div>
+                <div class="info-value" id="combo">0</div>
+            </div>
+            
+            <div class="info-panel">
+                <div class="info-title">NEXT</div>
+                <canvas id="nextPiece" width="120" height="120"></canvas>
+            </div>
+        </div>
+        
+        <canvas id="gameCanvas" width="300" height="600"></canvas>
+    </div>
+    
+    <div id="gameOver">
+        <h2>GAME OVER</h2>
+        <div class="final-stats" id="finalScore">FINAL SCORE: 0</div>
+        <div class="final-stats" id="finalLevel">LEVEL REACHED: 1</div>
+        <div class="final-stats" id="finalLines">LINES CLEARED: 0</div>
+        <div class="restart-hint">PRESS [R] TO RESTART</div>
+    </div>
+    
+    <div class="combo-display" id="comboDisplay">COMBO x2!</div>
+
+    <script>
+        // 游戏配置
+        const BOARD_WIDTH = 10;
+        const BOARD_HEIGHT = 20;
+        const CELL_SIZE = 30;
+        const INITIAL_DROP_TIME = 800;
+        
+        // 获取画布和上下文
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const nextCanvas = document.getElementById('nextPiece');
+        const nextCtx = nextCanvas.getContext('2d');
+        
+        // 游戏状态
+        let board = [];
+        let score = 0;
+        let level = 1;
+        let lines = 0;
+        let combo = 0;
+        let gameOver = false;
+        let dropCounter = 0;
+        let lastTime = 0;
+        let dropTime = INITIAL_DROP_TIME;
+        let softDropping = false;
+        let clearingLines = false;
+        let shakeFrames = 0;
+        let flashFrames = 0;
+        let lineClearAnimation = [];
+        
+        // 按键状态
+        let keys = {
+            left: false,
+            right: false,
+            down: false,
+            moveCounter: 0
+        };
+        
+        // 方块形状定义（霓虹配色）
+        const SHAPES = {
+            I: {
+                shape: [
+                    [0, 0, 0, 0],
+                    [1, 1, 1, 1],
+                    [0, 0, 0, 0],
+                    [0, 0, 0, 0]
+                ],
+                color: '#00ffff',
+                glow: '#00ffff'
+            },
+            O: {
+                shape: [
+                    [1, 1],
+                    [1, 1]
+                ],
+                color: '#ffff00',
+                glow: '#ffff00'
+            },
+            T: {
+                shape: [
+                    [0, 1, 0],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: '#ff00ff',
+                glow: '#ff00ff'
+            },
+            S: {
+                shape: [
+                    [0, 1, 1],
+                    [1, 1, 0],
+                    [0, 0, 0]
+                ],
+                color: '#00ff00',
+                glow: '#00ff00'
+            },
+            Z: {
+                shape: [
+                    [1, 1, 0],
+                    [0, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: '#ff4444',
+                glow: '#ff4444'
+            },
+            J: {
+                shape: [
+                    [1, 0, 0],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: '#4444ff',
+                glow: '#4444ff'
+            },
+            L: {
+                shape: [
+                    [0, 0, 1],
+                    [1, 1, 1],
+                    [0, 0, 0]
+                ],
+                color: '#ff8800',
+                glow: '#ff8800'
+            }
+        };
+        
+        // 当前方块和下一个方块
+        let currentPiece = null;
+        let nextPiece = null;
+        let ghostPiece = null;
+        
+        // Wall Kick 数据
+        const WALL_KICKS = {
+            'default': [
+                [0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]
+            ],
+            'I': [
+                [0, 0], [-2, 0], [1, 0], [-2, -1], [1, 2]
+            ]
+        };
+        
+        // 初始化游戏板
+        function initBoard() {
+            board = [];
+            for (let y = 0; y < BOARD_HEIGHT; y++) {
+                board[y] = [];
+                for (let x = 0; x < BOARD_WIDTH; x++) {
+                    board[y][x] = null;
+                }
+            }
+        }
+        
+        // 生成随机方块
+        function createPiece() {
+            const shapes = Object.keys(SHAPES);
+            const randomShape = shapes[Math.floor(Math.random() * shapes.length)];
+            const shapeData = SHAPES[randomShape];
+            
+            return {
+                shape: shapeData.shape.map(row => [...row]),
+                color: shapeData.color,
+                glow: shapeData.glow,
+                type: randomShape,
+                x: Math.floor(BOARD_WIDTH / 2) - Math.floor(shapeData.shape[0].length / 2),
+                y: 0
+            };
+        }
+        
+        // 碰撞检测
+        function isValidMove(piece, dx, dy, newShape = null) {
+            const shape = newShape || piece.shape;
+            const newX = piece.x + dx;
+            const newY = piece.y + dy;
+            
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x]) {
+                        const boardX = newX + x;
+                        const boardY = newY + y;
+                        
+                        // 边界检测
+                        if (boardX < 0 || boardX >= BOARD_WIDTH || boardY >= BOARD_HEIGHT) {
+                            return false;
+                        }
+                        
+                        // 与已有方块碰撞检测
+                        if (boardY >= 0 && board[boardY][boardX]) {
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+        
+        // 旋转方块
+        function rotatePiece(shape) {
+            const rotated = [];
+            const size = shape.length;
+            
+            for (let i = 0; i < size; i++) {
+                rotated[i] = [];
+                for (let j = 0; j < size; j++) {
+                    rotated[i][j] = shape[size - 1 - j][i];
+                }
+            }
+            return rotated;
+        }
+        
+        // Wall Kick 旋转
+        function tryRotate() {
+            const rotated = rotatePiece(currentPiece.shape);
+            const kicks = WALL_KICKS[currentPiece.type === 'I' ? 'I' : 'default'];
+            
+            for (let kick of kicks) {
+                if (isValidMove(currentPiece, kick[0], kick[1], rotated)) {
+                    currentPiece.shape = rotated;
+                    currentPiece.x += kick[0];
+                    currentPiece.y += kick[1];
+                    return true;
+                }
+            }
+            return false;
+        }
+        
+        // 计算幽灵方块位置
+        function calculateGhost() {
+            if (!currentPiece) return null;
+            
+            let ghostY = currentPiece.y;
+            while (isValidMove(currentPiece, 0, ghostY - currentPiece.y + 1)) {
+                ghostY++;
+            }
+            
+            return {
+                ...currentPiece,
+                y: ghostY
+            };
+        }
+        
+        // 锁定方块到棋盘
+        function lockPiece() {
+            let gameOverTriggered = false;
+            
+            for (let y = 0; y < currentPiece.shape.length; y++) {
+                for (let x = 0; x < currentPiece.shape[y].length; x++) {
+                    if (currentPiece.shape[y][x]) {
+                        const boardY = currentPiece.y + y;
+                        const boardX = currentPiece.x + x;
+                        
+                        // 检查是否在顶部区域锁定
+                        if (boardY < 0) {
+                            gameOverTriggered = true;
+                        }
+                        
+                        if (boardY >= 0 && boardY < BOARD_HEIGHT) {
+                            board[boardY][boardX] = {
+                                color: currentPiece.color,
+                                glow: currentPiece.glow
+                            };
+                        }
+                    }
+                }
+            }
+            
+            if (gameOverTriggered) {
+                triggerGameOver();
+                return;
+            }
+            
+            // 震动效果
+            shakeFrames = 8;
+            flashFrames = 3;
+        }
+        
+        // 清除满行
+        function clearLines() {
+            let fullLines = [];
+            
+            for (let y = BOARD_HEIGHT - 1; y >= 0; y--) {
+                let fullLine = true;
+                for (let x = 0; x < BOARD_WIDTH; x++) {
+                    if (!board[y][x]) {
+                        fullLine = false;
+                        break;
+                    }
+                }
+                if (fullLine) {
+                    fullLines.push(y);
+                }
+            }
+            
+            if (fullLines.length > 0) {
+                // 开始消行动画
+                clearingLines = true;
+                lineClearAnimation = fullLines.map(y => ({
+                    y: y,
+                    frame: 0,
+                    maxFrame: 20
+                }));
+                
+                // 计算分数和连击
+                const baseScores = [0, 100, 300, 500, 800];
+                const lineScore = baseScores[fullLines.length] || 800;
+                const comboBonus = combo > 0 ? Math.floor(lineScore * combo * 0.5) : 0;
+                const levelBonus = Math.floor(lineScore * level * 0.1);
+                
+                score += lineScore + comboBonus + levelBonus;
+                lines += fullLines.length;
+                combo++;
+                
+                // 显示连击
+                if (combo > 1) {
+                    showCombo(combo);
+                }
+                
+                // 更新等级
+                const newLevel = Math.floor(lines / 10) + 1;
+                if (newLevel > level) {
+                    level = newLevel;
+                    dropTime = Math.max(50, INITIAL_DROP_TIME - (level - 1) * 50);
+                    updateLevel();
+                }
+                
+                updateScore();
+                updateLines();
+                updateCombo();
+                
+                // 延迟实际清除行
+                setTimeout(() => {
+                    for (let lineY of fullLines) {
+                        board.splice(lineY, 1);
+                        board.unshift(new Array(BOARD_WIDTH).fill(null));
+                    }
+                    clearingLines = false;
+                    lineClearAnimation = [];
+                }, 400);
+            } else {
+                combo = 0;
+                updateCombo();
+            }
+        }
+        
+        // 显示连击
+        function showCombo(comboCount) {
+            const comboDisplay = document.getElementById('comboDisplay');
+            comboDisplay.textContent = `COMBO x${comboCount}!`;
+            comboDisplay.classList.remove('combo-show');
+            setTimeout(() => {
+                comboDisplay.classList.add('combo-show');
+            }, 10);
+        }
+        
+        // 更新UI
+        function updateScore() {
+            const scoreEl = document.getElementById('score');
+            scoreEl.textContent = score;
+            scoreEl.classList.add('score-boost');
+            setTimeout(() => scoreEl.classList.remove('score-boost'), 500);
+        }
+        
+        function updateLevel() {
+            document.getElementById('level').textContent = level;
+        }
+        
+        function updateLines() {
+            document.getElementById('lines').textContent = lines;
+        }
+        
+        function updateCombo() {
+            document.getElementById('combo').textContent = combo;
+        }
+        
+        // 检查游戏结束
+        function checkGameOver() {
+            // 检查新方块是否能放置
+            if (currentPiece && !isValidMove(currentPiece, 0, 0)) {
+                triggerGameOver();
+                return true;
+            }
+            return false;
+        }
+        
+        // 触发游戏结束
+        function triggerGameOver() {
+            gameOver = true;
+            document.getElementById('finalScore').textContent = `FINAL SCORE: ${score}`;
+            document.getElementById('finalLevel').textContent = `LEVEL REACHED: ${level}`;
+            document.getElementById('finalLines').textContent = `LINES CLEARED: ${lines}`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // 方块下落
+        function dropPiece() {
+            if (isValidMove(currentPiece, 0, 1)) {
+                currentPiece.y++;
+                if (softDropping) {
+                    score += 1;
+                    updateScore();
+                }
+            } else {
+                lockPiece();
+                if (!gameOver) {
+                    clearLines();
+                    currentPiece = nextPiece;
+                    nextPiece = createPiece();
+                    
+                    if (checkGameOver()) {
+                        return;
+                    }
+                    
+                    drawNextPiece();
+                }
+            }
+        }
+        
+        // 硬降
+        function hardDrop() {
+            let dropDistance = 0;
+            while (isValidMove(currentPiece, 0, 1)) {
+                currentPiece.y++;
+                dropDistance++;
+            }
+            score += dropDistance * 2;
+            updateScore();
+            
+            // 强震动
+            shakeFrames = 15;
+            flashFrames = 5;
+            
+            dropPiece();
+        }
+        
+        // 绘制单个格子（霓虹效果）
+        function drawCell(ctx, x, y, cellData, alpha = 1) {
+            if (!cellData) return;
+            
+            const pixelX = x * CELL_SIZE;
+            const pixelY = y * CELL_SIZE;
+            
+            // 主体颜色
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = cellData.color || cellData;
+            ctx.fillRect(pixelX + 1, pixelY + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+            
+            // 发光效果
+            ctx.shadowColor = cellData.glow || cellData.color || cellData;
+            ctx.shadowBlur = 10;
+            ctx.fillRect(pixelX + 2, pixelY + 2, CELL_SIZE - 4, CELL_SIZE - 4);
+            ctx.shadowBlur = 0;
+            
+            // 高光
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.fillRect(pixelX + 2, pixelY + 2, CELL_SIZE - 4, 3);
+            
+            ctx.globalAlpha = 1;
+        }
+        
+        // 绘制游戏板
+        function drawBoard() {
+            // 清空画布
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // 震动效果
+            let offsetX = 0, offsetY = 0;
+            if (shakeFrames > 0) {
+                offsetX = (Math.random() - 0.5) * 4;
+                offsetY = (Math.random() - 0.5) * 4;
+                shakeFrames--;
+            }
+            
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            
+            // 闪白效果
+            if (flashFrames > 0) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${flashFrames * 0.1})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                flashFrames--;
+            }
+            
+            // 绘制网格
+            ctx.strokeStyle = 'rgba(0, 255, 255, 0.2)';
+            ctx.lineWidth = 0.5;
+            for (let x = 0; x <= BOARD_WIDTH; x++) {
+                ctx.beginPath();
+                ctx.moveTo(x * CELL_SIZE, 0);
+                ctx.lineTo(x * CELL_SIZE, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y <= BOARD_HEIGHT; y++) {
+                ctx.beginPath();
+                ctx.moveTo(0, y * CELL_SIZE);
+                ctx.lineTo(canvas.width, y * CELL_SIZE);
+                ctx.stroke();
+            }
+            
+            // 绘制已锁定的方块
+            for (let y = 0; y < BOARD_HEIGHT; y++) {
+                for (let x = 0; x < BOARD_WIDTH; x++) {
+                    if (board[y][x]) {
+                        // 检查是否在消行动画中
+                        let inAnimation = false;
+                        let animAlpha = 1;
+                        
+                        for (let anim of lineClearAnimation) {
+                            if (anim.y === y) {
+                                inAnimation = true;
+                                const progress = anim.frame / anim.maxFrame;
+                                animAlpha = Math.sin(progress * Math.PI * 4) * 0.5 + 0.5;
+                                anim.frame++;
+                                break;
+                            }
+                        }
+                        
+                        drawCell(ctx, x, y, board[y][x], animAlpha);
+                    }
+                }
+            }
+            
+            // 绘制幽灵方块
+            ghostPiece = calculateGhost();
+            if (ghostPiece && ghostPiece.y !== currentPiece.y) {
+                for (let y = 0; y < ghostPiece.shape.length; y++) {
+                    for (let x = 0; x < ghostPiece.shape[y].length; x++) {
+                        if (ghostPiece.shape[y][x]) {
+                            const boardX = ghostPiece.x + x;
+                            const boardY = ghostPiece.y + y;
+                            if (boardY >= 0) {
+                                ctx.strokeStyle = ghostPiece.color;
+                                ctx.lineWidth = 2;
+                                ctx.strokeRect(boardX * CELL_SIZE + 2, boardY * CELL_SIZE + 2, 
+                                             CELL_SIZE - 4, CELL_SIZE - 4);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            ctx.restore();
+        }
+        
+        // 绘制当前方块
+        function drawCurrentPiece() {
+            if (!currentPiece || gameOver) return;
+            
+            const shape = currentPiece.shape;
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x]) {
+                        const boardX = currentPiece.x + x;
+                        const boardY = currentPiece.y + y;
+                        if (boardY >= 0) {
+                            drawCell(ctx, boardX, boardY, currentPiece);
+                        }
+                    }
+                }
+            }
+        }
+        
+        // 绘制下一个方块
+        function drawNextPiece() {
+            if (!nextPiece) return;
+            
+            nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+            
+            const shape = nextPiece.shape;
+            const cellSize = 25;
+            const offsetX = (nextCanvas.width - shape[0].length * cellSize) / 2;
+            const offsetY = (nextCanvas.height - shape.length * cellSize) / 2;
+            
+            for (let y = 0; y < shape.length; y++) {
+                for (let x = 0; x < shape[y].length; x++) {
+                    if (shape[y][x]) {
+                        const pixelX = offsetX + x * cellSize;
+                        const pixelY = offsetY + y * cellSize;
+                        
+                        nextCtx.fillStyle = nextPiece.color;
+                        nextCtx.fillRect(pixelX, pixelY, cellSize - 1, cellSize - 1);
+                        
+                        nextCtx.shadowColor = nextPiece.glow;
+                        nextCtx.shadowBlur = 8;
+                        nextCtx.fillRect(pixelX + 1, pixelY + 1, cellSize - 3, cellSize - 3);
+                        nextCtx.shadowBlur = 0;
+                    }
+                }
+            }
+        }
+        
+        // 主渲染函数
+        function render() {
+            if (!gameOver) {
+                drawBoard();
+                drawCurrentPiece();
+            }
+        }
+        
+        // 键盘控制
+        function handleKeyDown(event) {
+            if (gameOver && event.key.toLowerCase() === 'r') {
+                resetGame();
+                return;
+            }
+            
+            if (gameOver || !currentPiece || clearingLines) return;
+            
+            switch(event.key) {
+                case 'ArrowLeft':
+                    keys.left = true;
+                    if (isValidMove(currentPiece, -1, 0)) {
+                        currentPiece.x--;
+                    }
+                    break;
+                case 'ArrowRight':
+                    keys.right = true;
+                    if (isValidMove(currentPiece, 1, 0)) {
+                        currentPiece.x++;
+                    }
+                    break;
+                case 'ArrowDown':
+                    keys.down = true;
+                    softDropping = true;
+                    break;
+                case 'ArrowUp':
+                case 'z':
+                case 'Z':
+                    tryRotate();
+                    break;
+                case ' ':
+                    event.preventDefault();
+                    hardDrop();
+                    break;
+            }
+        }
+        
+        function handleKeyUp(event) {
+            switch(event.key) {
+                case 'ArrowLeft':
+                    keys.left = false;
+                    break;
+                case 'ArrowRight':
+                    keys.right = false;
+                    break;
+                case 'ArrowDown':
+                    keys.down = false;
+                    softDropping = false;
+                    break;
+            }
+        }
+        
+        // 游戏循环
+        function gameLoop(time = 0) {
+            const deltaTime = time - lastTime;
+            lastTime = time;
+            
+            if (!gameOver && !clearingLines) {
+                // 处理持续按键
+                keys.moveCounter += deltaTime;
+                if (keys.moveCounter > 100) {
+                    if (keys.left && isValidMove(currentPiece, -1, 0)) {
+                        currentPiece.x--;
+                    }
+                    if (keys.right && isValidMove(currentPiece, 1, 0)) {
+                        currentPiece.x++;
+                    }
+                    if (keys.down) {
+                        dropPiece();
+                    }
+                    keys.moveCounter = 0;
+                }
+                
+                // 自动下落
+                dropCounter += deltaTime;
+                const currentDropTime = softDropping ? dropTime / 10 : dropTime;
+                if (dropCounter > currentDropTime) {
+                    dropPiece();
+                    dropCounter = 0;
+                }
+            }
+            
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 重置游戏
+        function resetGame() {
+            initBoard();
+            score = 0;
+            level = 1;
+            lines = 0;
+            combo = 0;
+            gameOver = false;
+            dropCounter = 0;
+            dropTime = INITIAL_DROP_TIME;
+            clearingLines = false;
+            lineClearAnimation = [];
+            shakeFrames = 0;
+            flashFrames = 0;
+            
+            currentPiece = createPiece();
+            nextPiece = createPiece();
+            
+            document.getElementById('gameOver').style.display = 'none';
+            document.getElementById('score').textContent = '0';
+            document.getElementById('level').textContent = '1';
+            document.getElementById('lines').textContent = '0';
+            document.getElementById('combo').textContent = '0';
+            
+            drawNextPiece();
+        }
+        
+        // 初始化游戏
+        function init() {
+            initBoard();
+            currentPiece = createPiece();
+            nextPiece = createPiece();
+            
+            drawNextPiece();
+            
+            // 添加键盘事件监听
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+            
+            // 启动游戏循环
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // 启动游戏
+        init();
+    </script>
+</body>
+</html>
